@@ -1,7 +1,7 @@
 {
-  "name": "Familia OS",
-  "short_name": "Familia OS",
-  "description": "App familiar en tiempo real: Panoramas, Películas, Lista del súper, Álbumes y Rewind 2027",
+  "name": "FamilyAPP",
+  "short_name": "FamilyAPP",
+  "description": "App familiar en tiempo real: Panoramas, Películas, Lista de compras, Tareas, Loza y Álbumes",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

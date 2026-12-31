@@ -1,5 +1,4 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { Rewind2027 } from '../components/Rewind2027'
 import { fmtDate } from '../lib/helpers'
 import { compressImage, uploadFamPhoto, useSignedUrl } from '../lib/media'
 import { useStore } from '../lib/store'
@@ -49,7 +48,6 @@ export default function Albumes() {
   const { group, albums, photos, outings, addAlbum, deleteAlbum, addAlbumPhoto, deleteAlbumPhoto, memberName } = useStore()
   const [selected, setSelected] = useState<Album | null>(null)
   const [openNew, setOpenNew] = useState(false)
-  const [rewind, setRewind] = useState(false)
   const [viewPhoto, setViewPhoto] = useState<AlbumPhoto | null>(null)
 
   const [title, setTitle] = useState('')
@@ -146,20 +144,12 @@ export default function Albumes() {
         <button className="btn sm" onClick={() => setOpenNew(true)}>+ Álbum</button>
       </div>
 
-      <section className="card card-rewind row between nw" style={{ gap: 12 }}>
-        <div>
-          <div style={{ fontSize: 18, fontWeight: 900 }}>✨ Rewind 2027</div>
-          <div style={{ fontSize: 12.5, opacity: 0.92 }}>Resumen animado con sus fotos, salidas y pelis</div>
-        </div>
-        <button className="btn white sm" onClick={() => setRewind(true)}>Reproducir</button>
-      </section>
-
       {!albums.length ? (
         <div className="card empty-box">
           <div className="empty-ico">📸</div>
           <div className="h2">Crea su primer álbum</div>
           <p className="small muted" style={{ margin: 0, maxWidth: 280 }}>
-            Guarden fotos de cada panorama familiar y al final del año se arma el Rewind 2027.
+            Guarden fotos de cada panorama o salida familiar en un solo lugar.
           </p>
           <button className="btn" onClick={() => setOpenNew(true)}>Crear álbum</button>
         </div>
@@ -212,8 +202,6 @@ export default function Albumes() {
           </form>
         </div>
       )}
-
-      {rewind && <Rewind2027 onClose={() => setRewind(false)} />}
     </div>
   )
 }

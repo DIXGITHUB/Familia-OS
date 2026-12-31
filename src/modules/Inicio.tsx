@@ -1,25 +1,36 @@
 import { useState } from 'react'
 import { Avatar } from '../components/Avatar'
-import { Rewind2027 } from '../components/Rewind2027'
-import { fmtDate, tallyVotes } from '../lib/helpers'
+import { fmtDate, tallyVotes, todayISO } from '../lib/helpers'
 import { useStore } from '../lib/store'
 
 export default function Inicio({ go }: { go: (tab: string) => void }) {
-  const { group, me, members, outings, votes, movies, grocery, albums, photos, memberName } = useStore()
+  const {
+    uid, group, me, members, outings, votes, movies, grocery, albums, photos, tasks, dishes, vouchers, memberName,
+  } = useStore()
   const [copied, setCopied] = useState(false)
-  const [rewind, setRewind] = useState(false)
 
   const latestOuting = outings[0] ?? null
   const pendingGrocery = grocery.filter((g) => !g.checked).length
   const pendingMovies = movies.filter((m) => !m.watched).length
+  const pendingTasks = tasks.filter((t) => !t.done).length
+  const myTasks = tasks.filter((t) => !t.done && t.assigned_to === uid).length
+  const todayDish = dishes.find((d) => d.day_date === todayISO()) ?? null
+  const openVouchers = vouchers.filter((v) => !v.redeemed_date).length
 
   const copyCode = async () => {
     if (!group?.code) return
     try {
       await navigator.clipboard.writeText(group.code)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch { /* ignore */ }
+    } catch {
+      const ta = document.createElement('textarea')
+      ta.value = group.code
+      document.body.appendChild(ta)
+      ta.select()
+      document.execCommand('copy')
+      document.body.removeChild(ta)
+    }
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
   }
 
   return (
@@ -31,7 +42,13 @@ export default function Inicio({ go }: { go: (tab: string) => void }) {
             <h1 className="h1" style={{ marginTop: 2 }}>{group?.name || 'Mi Familia'}</h1>
           </div>
           {group?.code && (
-            <button className="pill" onClick={() => void copyCode()} title="Copiar código familiar">
+            <button
+              type="button"
+              className="pill"
+              style={{ border: 0 }}
+              onClick={() => void copyCode()}
+              title="Copiar código familiar"
+            >
               {copied ? '✓ Copiado' : `🔑 ${group.code}`}
             </button>
           )}
@@ -48,21 +65,29 @@ export default function Inicio({ go }: { go: (tab: string) => void }) {
       </section>
 
       <div className="grid2">
-        <button className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('panoramas')}>
+        <button type="button" className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('loza')}>
+          <b style={{ fontSize: 18 }}>{todayDish ? memberName(todayDish.assigned_to) : 'Libre'}</b>
+          <span>🍽️ Loza hoy{openVouchers ? ` · ${openVouchers} vale${openVouchers > 1 ? 's' : ''}` : ''}</span>
+        </button>
+        <button type="button" className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('tareas')}>
+          <b>{pendingTasks}</b>
+          <span>✅ Tareas{myTasks ? ` (${myTasks} tuyas)` : ''}</span>
+        </button>
+        <button type="button" className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('super')}>
+          <b>{pendingGrocery}</b>
+          <span>🛒 Lista de compras</span>
+        </button>
+        <button type="button" className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('panoramas')}>
           <b>{outings.length}</b>
           <span>🌿 Panoramas</span>
         </button>
-        <button className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('super')}>
-          <b>{pendingGrocery}</b>
-          <span>🛒 Pendientes súper</span>
-        </button>
-        <button className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('peliculas')}>
+        <button type="button" className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('peliculas')}>
           <b>{pendingMovies}</b>
-          <span>🎬 Pelis por ver</span>
+          <span>🎬 Películas por ver</span>
         </button>
-        <button className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('albumes')}>
+        <button type="button" className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('albumes')}>
           <b>{photos.length}</b>
-          <span>📸 Fotos en {albums.length} álbumes</span>
+          <span>📸 {albums.length} álbumes</span>
         </button>
       </div>
 
@@ -72,7 +97,7 @@ export default function Inicio({ go }: { go: (tab: string) => void }) {
           <section className="card col" style={{ gap: 8 }}>
             <div className="row between">
               <span className="pill">Último panorama propuesto</span>
-              <button className="btn soft sm" onClick={() => go('panoramas')}>Ver todos</button>
+              <button type="button" className="btn soft sm" onClick={() => go('panoramas')}>Ver todos</button>
             </div>
             <div className="row nw" style={{ gap: 10 }}>
               <span style={{ fontSize: 30 }}>{latestOuting.icon}</span>
@@ -92,17 +117,6 @@ export default function Inicio({ go }: { go: (tab: string) => void }) {
           </section>
         )
       })()}
-
-      <section className="card card-rewind row between nw" style={{ gap: 14 }}>
-        <div className="col" style={{ gap: 4 }}>
-          <div style={{ fontSize: 12, fontWeight: 800, opacity: 0.9, letterSpacing: '0.04em' }}>RECUERDOS DEL AÑO</div>
-          <div style={{ fontSize: 21, fontWeight: 900 }}>✨ Rewind 2027</div>
-          <div style={{ fontSize: 13, opacity: 0.92 }}>Mira el resumen animado de sus salidas, películas y fotos juntos.</div>
-        </div>
-        <button className="btn white sm" onClick={() => setRewind(true)}>Ver ahora</button>
-      </section>
-
-      {rewind && <Rewind2027 onClose={() => setRewind(false)} />}
     </div>
   )
 }

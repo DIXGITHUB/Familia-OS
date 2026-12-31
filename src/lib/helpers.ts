@@ -8,9 +8,58 @@ export const OUTING_ICONS = [
   '🌿', '🏖️', '⛰️', '🎬', '🍕', '☕', '🎡', '🚗', '🏕️', '🎳', '🎤', '🛍️', '🚲', '🌅', '🎉', '🍰',
 ]
 
-export const PLATFORMS = ['Netflix', 'Disney+', 'Prime Video', 'Max', 'Cine', 'Apple TV+', 'YouTube', 'Otra']
+export const MOVIE_GENRES = [
+  'Comedia', 'Acción', 'Drama', 'Animación', 'Ciencia ficción', 'Terror',
+  'Suspenso', 'Fantasía', 'Romance', 'Documental', 'Familiar', 'Otro',
+]
 
 export const GROCERY_CATEGORIES = ['Frutas y verduras', 'Lácteos', 'Abarrotes', 'Carnes y pan', 'Aseo', 'Otros']
+
+export function todayISO(): string {
+  const d = new Date()
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+export function startOfWeekISO(offsetWeeks = 0): string {
+  const d = new Date()
+  d.setHours(12, 0, 0, 0)
+  const dow = (d.getDay() + 6) % 7 // 0 = Lunes .. 6 = Domingo
+  d.setDate(d.getDate() - dow + offsetWeeks * 7)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+export function weekDays(mondayIso: string): { iso: string; short: string; label: string; dayNum: number }[] {
+  const [y, m, d] = mondayIso.split('-').map(Number)
+  const shorts = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+  const labels = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
+  return shorts.map((short, idx) => {
+    const dt = new Date(y, m - 1, d + idx, 12, 0, 0)
+    const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+    return { iso, short, label: labels[idx], dayNum: dt.getDate() }
+  })
+}
+
+export function findOtherDishPartner(members: FamilyMember[], currentUid: string): FamilyMember | null {
+  const others = members.filter((m) => m.user_id !== currentUid)
+  if (!others.length) return null
+  const current = members.find((m) => m.user_id === currentUid)
+  const curName = (current?.name || '').toLowerCase()
+  if (curName.includes('dante')) {
+    const raph = others.find((m) => m.name.toLowerCase().includes('raph'))
+    if (raph) return raph
+  }
+  if (curName.includes('raph')) {
+    const dante = others.find((m) => m.name.toLowerCase().includes('dante'))
+    if (dante) return dante
+  }
+  return others[0]
+}
 
 export function fmtDate(iso?: string | null): string {
   if (!iso) return ''

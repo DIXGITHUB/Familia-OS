@@ -24,8 +24,8 @@ export default function Super() {
     <div className="col" style={{ gap: 14 }}>
       <div className="row between">
         <div>
-          <h1 className="h1">Lista del súper</h1>
-          <div className="small muted">En vivo entre los 4 celulares</div>
+          <h1 className="h1">Lista de compras</h1>
+          <div className="small muted">En vivo entre toda la familia</div>
         </div>
         {done.length > 0 && (
           <button className="btn soft sm" onClick={() => void clearCheckedGrocery()}>

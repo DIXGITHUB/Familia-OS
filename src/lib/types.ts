@@ -51,12 +51,49 @@ export interface Movie {
   created_by: string
   title: string
   platform: string
+  genre: string
+  duration: string
   link: string
   note: string
   watched: boolean
   watched_at: string | null
   rating: number | null
   votes: string[]
+  created_at: string
+}
+
+export interface FamTask {
+  id: string
+  family_id: string
+  created_by: string
+  assigned_to: string
+  title: string
+  note: string
+  due_date: string
+  done: boolean
+  done_at: string | null
+  created_at: string
+}
+
+export interface DishDay {
+  id: string
+  family_id: string
+  day_date: string
+  assigned_to: string
+  assigned_by: string
+  swapped_from: string | null
+  reason: string
+  done: boolean
+  updated_at: string
+}
+
+export interface DishVoucher {
+  id: string
+  family_id: string
+  owner_id: string
+  owed_by: string
+  source_date: string
+  redeemed_date: string | null
   created_at: string
 }
 

@@ -10,27 +10,36 @@ import Inicio from './modules/Inicio'
 import Panoramas from './modules/Panoramas'
 import Peliculas from './modules/Peliculas'
 import Super from './modules/Super'
+import Tareas from './modules/Tareas'
+import Loza from './modules/Loza'
 import Albumes from './modules/Albumes'
 import Perfil from './modules/Perfil'
 
-const TABS = [
+const MAIN_TABS = [
   { id: 'inicio', label: 'Inicio', icon: '🏡' },
-  { id: 'panoramas', label: 'Panoramas', icon: '🌿' },
-  { id: 'peliculas', label: 'Pelis', icon: '🎬' },
-  { id: 'super', label: 'Súper', icon: '🛒' },
-  { id: 'albumes', label: 'Álbumes', icon: '📸' },
+  { id: 'loza', label: 'Loza', icon: '🍽️' },
+  { id: 'tareas', label: 'Tareas', icon: '✅' },
+  { id: 'super', label: 'Compras', icon: '🛒' },
+]
+
+const MORE_TABS = [
+  { id: 'panoramas', label: 'Panoramas', desc: 'Ideas de salidas con links y votación', icon: '🌿' },
+  { id: 'peliculas', label: 'Películas', desc: 'Lista compartida con género y duración', icon: '🎬' },
+  { id: 'albumes', label: 'Álbumes', desc: 'Fotos compartidas de sus salidas', icon: '📸' },
 ]
 
 function Shell() {
   const { loading, online, group, me, banner, dismissBanner, error, clearError } = useStore()
   const [tab, setTab] = useState('inicio')
   const [showProfile, setShowProfile] = useState(false)
+  const [showMore, setShowMore] = useState(false)
 
   useEffect(() => {
     if (isNative) void askNotificationPermission()
     const onMsg = (e: MessageEvent) => {
       if (e.data?.type === 'NAVIGATE' && typeof e.data.section === 'string') {
         setShowProfile(false)
+        setShowMore(false)
         setTab(e.data.section)
       }
     }
@@ -42,8 +51,8 @@ function Shell() {
     return (
       <div className="auth-wrap">
         <div className="col" style={{ alignItems: 'center', gap: 10 }}>
-          <img src="./icon-192.png" alt="" width={64} height={64} style={{ borderRadius: 18 }} />
-          <div className="small muted" style={{ fontWeight: 700 }}>Cargando tu familia…</div>
+          <img src="./icon-192.png" alt="FamilyAPP" width={68} height={68} style={{ borderRadius: 20, objectFit: 'cover' }} />
+          <div className="small muted" style={{ fontWeight: 700 }}>Cargando FamilyAPP…</div>
         </div>
       </div>
     )
@@ -53,9 +62,12 @@ function Shell() {
 
   const go = (next: string) => {
     setShowProfile(false)
+    setShowMore(false)
     setTab(next)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
+
+  const isMoreActive = !showProfile && MORE_TABS.some((m) => m.id === tab)
 
   return (
     <div className="app-shell">
@@ -72,18 +84,18 @@ function Shell() {
 
       <header className="topbar">
         <div className="brand-pill" onClick={() => go('inicio')} style={{ cursor: 'pointer' }}>
-          <img src="./icon-192.png" alt="" className="brand-logo" />
+          <img src="./icon-192.png" alt="FamilyAPP" className="brand-logo" style={{ objectFit: 'cover' }} />
           <div>
             <div className="brand-title">{group.name}</div>
             <div className="brand-sub">
               <span className="live-dot" style={{ background: online ? 'var(--green)' : '#f59e0b' }} />
-              {online ? 'En vivo' : 'Sin conexión'}
+              {online ? 'FamilyAPP · En vivo' : 'Sin conexión'}
             </div>
           </div>
         </div>
         <button
           style={{ border: 0, background: 'none', padding: 0 }}
-          onClick={() => setShowProfile((v) => !v)}
+          onClick={() => { setShowMore(false); setShowProfile((v) => !v) }}
           aria-label="Abrir perfil"
         >
           <Avatar member={me} size={38} />
@@ -100,23 +112,63 @@ function Shell() {
 
         {showProfile ? <Perfil onBack={() => setShowProfile(false)} />
           : tab === 'inicio' ? <Inicio go={go} />
+          : tab === 'loza' ? <Loza />
+          : tab === 'tareas' ? <Tareas />
+          : tab === 'super' ? <Super />
           : tab === 'panoramas' ? <Panoramas go={go} />
           : tab === 'peliculas' ? <Peliculas />
-          : tab === 'super' ? <Super />
           : <Albumes />}
       </main>
 
+      {showMore && (
+        <div className="modal-backdrop" onClick={() => setShowMore(false)}>
+          <div className="modal-card col" onClick={(e) => e.stopPropagation()} style={{ gap: 10 }}>
+            <div className="row between">
+              <h2 className="h2">Más módulos</h2>
+              <button type="button" className="btn ghost sm" onClick={() => setShowMore(false)}>Cerrar</button>
+            </div>
+            {MORE_TABS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className="card row nw"
+                style={{
+                  gap: 12, padding: 13, textAlign: 'left',
+                  borderColor: tab === m.id ? 'var(--green)' : undefined,
+                  background: tab === m.id ? 'var(--green-soft)' : '#fff',
+                }}
+                onClick={() => go(m.id)}
+              >
+                <span style={{ fontSize: 26 }}>{m.icon}</span>
+                <div className="grow">
+                  <div className="h3">{m.label}</div>
+                  <div className="xs muted">{m.desc}</div>
+                </div>
+                <span className="muted">→</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <nav className="tabbar" aria-label="Navegación principal">
-        {TABS.map((t) => (
+        {MAIN_TABS.map((t) => (
           <button
             key={t.id}
-            className={'tab-btn' + (!showProfile && tab === t.id ? ' active' : '')}
+            className={'tab-btn' + (!showProfile && !showMore && tab === t.id ? ' active' : '')}
             onClick={() => go(t.id)}
           >
             <span className="tab-ico">{t.icon}</span>
             <span>{t.label}</span>
           </button>
         ))}
+        <button
+          className={'tab-btn' + (showMore || isMoreActive ? ' active' : '')}
+          onClick={() => setShowMore((v) => !v)}
+        >
+          <span className="tab-ico">⋯</span>
+          <span>Más</span>
+        </button>
       </nav>
     </div>
   )
@@ -134,7 +186,7 @@ export default function App() {
   if (session === undefined) {
     return (
       <div className="auth-wrap">
-        <img src="./icon-192.png" alt="Familia OS" width={68} height={68} style={{ borderRadius: 20 }} />
+        <img src="./icon-192.png" alt="FamilyAPP" width={72} height={72} style={{ borderRadius: 22, objectFit: 'cover' }} />
       </div>
     )
   }

@@ -41,9 +41,9 @@ export default function Auth() {
     <div className="auth-wrap">
       <form className="card auth-card col" onSubmit={(e) => void submit(e)}>
         <div className="col" style={{ alignItems: 'center', textAlign: 'center', gap: 6 }}>
-          <img src="./icon-192.png" alt="Familia OS" width={68} height={68} style={{ borderRadius: 20, boxShadow: '0 10px 24px rgba(34,197,94,0.22)' }} />
-          <h1 className="h1">Familia OS</h1>
-          <p className="muted small" style={{ margin: 0 }}>Panoramas, películas, súper y recuerdos juntos en tiempo real</p>
+          <img src="./icon-192.png" alt="FamilyAPP" width={72} height={72} style={{ borderRadius: 22, boxShadow: '0 10px 24px rgba(34,197,94,0.22)', objectFit: 'cover' }} />
+          <h1 className="h1">FamilyAPP</h1>
+          <p className="muted small" style={{ margin: 0 }}>Panoramas, películas, compras, tareas, loza y recuerdos en tiempo real</p>
         </div>
 
         <div className="seg">

@@ -1,4 +1,4 @@
-const CACHE = 'familia-os-v1'
+const CACHE = 'familyapp-v2'
 
 self.addEventListener('install', (e) => {
   self.skipWaiting()

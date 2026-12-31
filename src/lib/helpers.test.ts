@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeRewind, fmtDate, initials, mapsUrl, safeUrl, tallyVotes } from './helpers'
+import { computeRewind, findOtherDishPartner, fmtDate, initials, mapsUrl, safeUrl, tallyVotes, weekDays } from './helpers'
 import type { Album, AlbumPhoto, FamilyMember, Movie, Outing, OutingVote } from './types'
 
 describe('helpers', () => {
@@ -45,7 +45,7 @@ describe('helpers', () => {
       { id: 'p1', album_id: 'a1', family_id: 'f1', uploaded_by: 'u1', path: 'f1/p1.jpg', caption: 'Atardecer', size: 100, created_at: '2027-02-10' },
     ]
     const movies: Movie[] = [
-      { id: 'mv1', family_id: 'f1', created_by: 'u1', title: 'Interstellar', platform: 'Max', link: '', note: '', watched: true, watched_at: '2027-03-01', rating: 5, votes: ['u1'], created_at: '2027-02-20' },
+      { id: 'mv1', family_id: 'f1', created_by: 'u1', title: 'Interstellar', platform: '', genre: 'Ciencia ficción', duration: '2h 49m', link: '', note: '', watched: true, watched_at: '2027-03-01', rating: 5, votes: ['u1'], created_at: '2027-02-20' },
     ]
     const r = computeRewind(2027, outings, albums, photos, movies, members)
     expect(r.outingsCount).toBe(1)
@@ -54,5 +54,20 @@ describe('helpers', () => {
     expect(r.moviesWatched).toBe(1)
     expect(r.topMovie?.title).toBe('Interstellar')
     expect(r.topPhotographer?.member.name).toBe('Dante')
+  })
+
+  it('genera los 7 días de la semana y empareja Dante con Raphael para Loza', () => {
+    const days = weekDays('2026-12-28')
+    expect(days).toHaveLength(7)
+    expect(days[0].label).toBe('Lunes')
+    expect(days[6].label).toBe('Domingo')
+
+    const members: FamilyMember[] = [
+      { id: '1', family_id: 'f1', user_id: 'u-mama', name: 'Mamá', avatar_path: null, color: '#ec4899', role: 'member', created_at: '' },
+      { id: '2', family_id: 'f1', user_id: 'u-dante', name: 'Dante', avatar_path: null, color: '#0ea5e9', role: 'admin', created_at: '' },
+      { id: '3', family_id: 'f1', user_id: 'u-rapha', name: 'Raphael', avatar_path: null, color: '#22c55e', role: 'member', created_at: '' },
+    ]
+    expect(findOtherDishPartner(members, 'u-dante')?.user_id).toBe('u-rapha')
+    expect(findOtherDishPartner(members, 'u-rapha')?.user_id).toBe('u-dante')
   })
 })
