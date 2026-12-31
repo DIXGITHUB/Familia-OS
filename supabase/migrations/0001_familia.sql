@@ -254,6 +254,24 @@ begin
   end if;
 end $$;
 
+-- Permisos del rol authenticated sobre todas las tablas y funciones fam_*
+grant select, insert, update, delete on
+  public.fam_groups,
+  public.fam_members,
+  public.fam_outings,
+  public.fam_outing_votes,
+  public.fam_movies,
+  public.fam_grocery,
+  public.fam_albums,
+  public.fam_album_photos,
+  public.fam_notifications,
+  public.fam_push_subscriptions
+to authenticated;
+
+grant execute on function public.is_fam_member(uuid) to authenticated;
+grant execute on function public.create_family_group(text, text, text) to authenticated;
+grant execute on function public.join_family_by_code(text, text, text) to authenticated;
+
 -- Habilitar Supabase Realtime para sincronización instantánea entre los 4 celulares
 do $$
 declare
