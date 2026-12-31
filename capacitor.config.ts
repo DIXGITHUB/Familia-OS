@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
-  appId: 'cl.familia.os',
+  appId: 'cl.familyapp.app',
   appName: 'FamilyAPP',
   webDir: 'dist',
   backgroundColor: '#f4fbf6',
