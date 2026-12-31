@@ -97,6 +97,40 @@ export interface DishVoucher {
   created_at: string
 }
 
+export interface MenuDay {
+  id: string
+  family_id: string
+  day_date: string
+  meal: string
+  ingredients: string
+  updated_by: string
+  updated_at: string
+}
+
+export interface MenuProposal {
+  id: string
+  family_id: string
+  created_by: string
+  title: string
+  icon: string
+  note: string
+  votes_yes: string[]
+  votes_no: string[]
+  created_at: string
+}
+
+export interface HouseInfo {
+  id: string
+  family_id: string
+  created_by: string
+  icon: string
+  title: string
+  value: string
+  link: string
+  note: string
+  created_at: string
+}
+
 export interface GroceryItem {
   id: string
   family_id: string

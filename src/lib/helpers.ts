@@ -15,6 +15,19 @@ export const MOVIE_GENRES = [
 
 export const GROCERY_CATEGORIES = ['Frutas y verduras', 'Lácteos', 'Abarrotes', 'Carnes y pan', 'Aseo', 'Otros']
 
+export const MEAL_ICONS = [
+  '🍝', '🍕', '🍔', '🍣', '🍗', '🥩', '🥗', '🍲', '🌮', '🥟', '🍛', '🐟', '🥪', '🍳', '🥘', '🍰',
+]
+
+export const HOUSE_ICONS = [
+  '📶', '🔑', '📞', '🐶', '🏥', '💡', '💧', '🔥', '🏦', '🏠', '🚗', '📦', '🛡️', '📋', '🔗', '📌',
+]
+
+export function looksLikePhone(v: string): boolean {
+  const clean = v.trim()
+  return /^\+?[\d\s\-()]{7,18}$/.test(clean)
+}
+
 export function todayISO(): string {
   const d = new Date()
   const y = d.getFullYear()

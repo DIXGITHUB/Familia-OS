@@ -5,7 +5,7 @@ import { useStore } from '../lib/store'
 
 export default function Inicio({ go }: { go: (tab: string) => void }) {
   const {
-    uid, group, me, members, outings, votes, movies, grocery, albums, photos, tasks, dishes, vouchers, memberName,
+    uid, group, me, members, outings, votes, movies, grocery, albums, photos, tasks, dishes, vouchers, menuDays, menuProposals, memberName,
   } = useStore()
   const [copied, setCopied] = useState(false)
 
@@ -16,6 +16,7 @@ export default function Inicio({ go }: { go: (tab: string) => void }) {
   const myTasks = tasks.filter((t) => !t.done && t.assigned_to === uid).length
   const todayDish = dishes.find((d) => d.day_date === todayISO()) ?? null
   const openVouchers = vouchers.filter((v) => !v.redeemed_date).length
+  const todayMenu = menuDays.find((d) => d.day_date === todayISO()) ?? null
 
   const copyCode = async () => {
     if (!group?.code) return
@@ -90,6 +91,15 @@ export default function Inicio({ go }: { go: (tab: string) => void }) {
           <span>📸 {albums.length} álbumes</span>
         </button>
       </div>
+
+      <button type="button" className="card row between nw" style={{ textAlign: 'left', gap: 12 }} onClick={() => go('menu')}>
+        <span style={{ fontSize: 28 }}>🍝</span>
+        <div className="grow">
+          <div className="xs muted" style={{ fontWeight: 700 }}>MENÚ DE HOY</div>
+          <div className="h3">{todayMenu?.meal || 'Sin definir · toca para ver o proponer'}</div>
+        </div>
+        {menuProposals.length > 0 && <span className="pill">{menuProposals.length} vot.</span>}
+      </button>
 
       {latestOuting && (() => {
         const t = tallyVotes(votes, latestOuting.id)

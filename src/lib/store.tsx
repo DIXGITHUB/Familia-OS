@@ -4,7 +4,7 @@ import { hapticTap, showInstantNotification } from './notify'
 import { removeFamPhotos } from './media'
 import type {
   Album, AlbumPhoto, DishDay, DishVoucher, FamNotification, FamilyGroup, FamilyMember,
-  FamTask, GroceryItem, Movie, Outing, OutingStatus, OutingVote, VoteValue,
+  FamTask, GroceryItem, HouseInfo, MenuDay, MenuProposal, Movie, Outing, OutingStatus, OutingVote, VoteValue,
 } from './types'
 
 interface LiveBanner {
@@ -31,6 +31,9 @@ interface StoreValue {
   tasks: FamTask[]
   dishes: DishDay[]
   vouchers: DishVoucher[]
+  menuDays: MenuDay[]
+  menuProposals: MenuProposal[]
+  houseInfo: HouseInfo[]
   notifications: FamNotification[]
   banner: LiveBanner | null
   dismissBanner: () => void
@@ -63,6 +66,13 @@ interface StoreValue {
   toggleDishDone: (day: DishDay) => Promise<void>
   salgoDishDay: (day: DishDay, toUid: string) => Promise<void>
   redeemDishVoucher: (day: DishDay, voucher: DishVoucher) => Promise<void>
+  saveMenuDay: (dayDate: string, meal: string, ingredients: string) => Promise<void>
+  clearMenuDay: (dayDate: string) => Promise<void>
+  addMenuProposal: (p: { title: string; icon: string; note: string }) => Promise<void>
+  voteMenuProposal: (proposal: MenuProposal, vote: 'yes' | 'no') => Promise<void>
+  deleteMenuProposal: (proposalId: string) => Promise<void>
+  addHouseInfo: (h: { icon: string; title: string; value: string; link: string; note: string }) => Promise<void>
+  deleteHouseInfo: (infoId: string) => Promise<void>
   memberName: (userId: string) => string
 }
 
@@ -91,6 +101,9 @@ export function StoreProvider({ uid, email, children }: { uid: string; email: st
   const [tasks, setTasks] = useState<FamTask[]>([])
   const [dishes, setDishes] = useState<DishDay[]>([])
   const [vouchers, setVouchers] = useState<DishVoucher[]>([])
+  const [menuDays, setMenuDays] = useState<MenuDay[]>([])
+  const [menuProposals, setMenuProposals] = useState<MenuProposal[]>([])
+  const [houseInfo, setHouseInfo] = useState<HouseInfo[]>([])
   const [notifications, setNotifications] = useState<FamNotification[]>([])
 
   useEffect(() => {
@@ -112,7 +125,7 @@ export function StoreProvider({ uid, email, children }: { uid: string; email: st
   )
 
   const loadFamilyData = useCallback(async (familyId: string) => {
-    const [gRes, mRes, oRes, vRes, mvRes, grRes, alRes, phRes, tkRes, dsRes, vcRes, ntRes] = await Promise.all([
+    const [gRes, mRes, oRes, vRes, mvRes, grRes, alRes, phRes, tkRes, dsRes, vcRes, mdRes, mpRes, hiRes, ntRes] = await Promise.all([
       supabase.from('fam_groups').select('*').eq('id', familyId).single(),
       supabase.from('fam_members').select('*').eq('family_id', familyId).order('created_at'),
       supabase.from('fam_outings').select('*').eq('family_id', familyId).order('created_at', { ascending: false }),
@@ -124,6 +137,9 @@ export function StoreProvider({ uid, email, children }: { uid: string; email: st
       supabase.from('fam_tasks').select('*').eq('family_id', familyId).order('created_at', { ascending: false }),
       supabase.from('fam_dishes').select('*').eq('family_id', familyId).order('day_date'),
       supabase.from('fam_dish_vouchers').select('*').eq('family_id', familyId).order('created_at', { ascending: false }),
+      supabase.from('fam_menu_days').select('*').eq('family_id', familyId).order('day_date'),
+      supabase.from('fam_menu_proposals').select('*').eq('family_id', familyId).order('created_at', { ascending: false }),
+      supabase.from('fam_house_info').select('*').eq('family_id', familyId).order('created_at', { ascending: false }),
       supabase.from('fam_notifications').select('*').eq('family_id', familyId).order('created_at', { ascending: false }).limit(30),
     ])
     if (gRes.data) setGroup(gRes.data as FamilyGroup)
@@ -137,6 +153,9 @@ export function StoreProvider({ uid, email, children }: { uid: string; email: st
     if (tkRes.data) setTasks(tkRes.data as FamTask[])
     if (dsRes.data) setDishes(dsRes.data as DishDay[])
     if (vcRes.data) setVouchers(vcRes.data as DishVoucher[])
+    if (mdRes.data) setMenuDays(mdRes.data as MenuDay[])
+    if (mpRes.data) setMenuProposals(mpRes.data as MenuProposal[])
+    if (hiRes.data) setHouseInfo(hiRes.data as HouseInfo[])
     if (ntRes.data) setNotifications(ntRes.data as FamNotification[])
   }, [])
 
@@ -183,6 +202,9 @@ export function StoreProvider({ uid, email, children }: { uid: string; email: st
       .on('postgres_changes', { event: '*', schema: 'public', table: 'fam_tasks', filter: `family_id=eq.${fid}` }, () => void loadFamilyData(fid))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'fam_dishes', filter: `family_id=eq.${fid}` }, () => void loadFamilyData(fid))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'fam_dish_vouchers', filter: `family_id=eq.${fid}` }, () => void loadFamilyData(fid))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'fam_menu_days', filter: `family_id=eq.${fid}` }, () => void loadFamilyData(fid))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'fam_menu_proposals', filter: `family_id=eq.${fid}` }, () => void loadFamilyData(fid))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'fam_house_info', filter: `family_id=eq.${fid}` }, () => void loadFamilyData(fid))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'fam_notifications', filter: `family_id=eq.${fid}` }, (payload) => {
         const n = payload.new as FamNotification
         setNotifications((cur) => [n, ...cur.filter((x) => x.id !== n.id)].slice(0, 30))
@@ -584,11 +606,115 @@ export function StoreProvider({ uid, email, children }: { uid: string; email: st
     )
   }
 
+  const saveMenuDay = async (dayDate: string, meal: string, ingredients: string) => {
+    if (!group) return
+    const { data, error: err } = await supabase
+      .from('fam_menu_days')
+      .upsert(
+        {
+          family_id: group.id,
+          day_date: dayDate,
+          meal: meal.trim(),
+          ingredients: ingredients.trim(),
+          updated_by: uid,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'family_id,day_date' },
+      )
+      .select()
+      .single()
+    if (err) { setError(err.message); return }
+    if (data) {
+      setMenuDays((cur) => [...cur.filter((d) => d.day_date !== dayDate), data as MenuDay].sort((a, b) => a.day_date.localeCompare(b.day_date)))
+      void hapticTap()
+    }
+  }
+
+  const clearMenuDay = async (dayDate: string) => {
+    if (!group) return
+    const { error: err } = await supabase.from('fam_menu_days').delete().eq('family_id', group.id).eq('day_date', dayDate)
+    if (err) { setError(err.message); return }
+    setMenuDays((cur) => cur.filter((d) => d.day_date !== dayDate))
+  }
+
+  const addMenuProposal: StoreValue['addMenuProposal'] = async (p) => {
+    if (!group) return
+    const { data, error: err } = await supabase
+      .from('fam_menu_proposals')
+      .insert({
+        family_id: group.id,
+        created_by: uid,
+        title: p.title.trim(),
+        icon: p.icon || '🍽️',
+        note: p.note.trim(),
+        votes_yes: [uid],
+        votes_no: [],
+      })
+      .select()
+      .single()
+    if (err) { setError(err.message); return }
+    if (data) setMenuProposals((cur) => [data as MenuProposal, ...cur])
+    void hapticTap()
+    void sendFamilyAlert(
+      `${p.icon || '🍽️'} Propuesta de comida`,
+      `${me?.name || 'Alguien'} propuso: ${p.title.trim()} — ¡vota Sí o No!`,
+      'menu',
+    )
+  }
+
+  const voteMenuProposal = async (proposal: MenuProposal, vote: 'yes' | 'no') => {
+    const yes0 = Array.isArray(proposal.votes_yes) ? proposal.votes_yes : []
+    const no0 = Array.isArray(proposal.votes_no) ? proposal.votes_no : []
+    let votes_yes = yes0.filter((x) => x !== uid)
+    let votes_no = no0.filter((x) => x !== uid)
+    if (vote === 'yes' && !yes0.includes(uid)) votes_yes = [...votes_yes, uid]
+    if (vote === 'no' && !no0.includes(uid)) votes_no = [...votes_no, uid]
+    const { error: err } = await supabase
+      .from('fam_menu_proposals')
+      .update({ votes_yes, votes_no })
+      .eq('id', proposal.id)
+    if (err) { setError(err.message); return }
+    setMenuProposals((cur) => cur.map((x) => (x.id === proposal.id ? { ...x, votes_yes, votes_no } : x)))
+    void hapticTap()
+  }
+
+  const deleteMenuProposal = async (proposalId: string) => {
+    const { error: err } = await supabase.from('fam_menu_proposals').delete().eq('id', proposalId)
+    if (err) { setError(err.message); return }
+    setMenuProposals((cur) => cur.filter((x) => x.id !== proposalId))
+  }
+
+  const addHouseInfo: StoreValue['addHouseInfo'] = async (h) => {
+    if (!group) return
+    const { data, error: err } = await supabase
+      .from('fam_house_info')
+      .insert({
+        family_id: group.id,
+        created_by: uid,
+        icon: h.icon || '📌',
+        title: h.title.trim(),
+        value: h.value.trim(),
+        link: h.link.trim(),
+        note: h.note.trim(),
+      })
+      .select()
+      .single()
+    if (err) { setError(err.message); return }
+    if (data) setHouseInfo((cur) => [data as HouseInfo, ...cur])
+    void hapticTap()
+  }
+
+  const deleteHouseInfo = async (infoId: string) => {
+    const { error: err } = await supabase.from('fam_house_info').delete().eq('id', infoId)
+    if (err) { setError(err.message); return }
+    setHouseInfo((cur) => cur.filter((x) => x.id !== infoId))
+  }
+
   return (
     <Ctx.Provider
       value={{
         uid, email, loading, online, group, me, members,
-        outings, votes, movies, grocery, albums, photos, tasks, dishes, vouchers, notifications,
+        outings, votes, movies, grocery, albums, photos, tasks, dishes, vouchers, menuDays, menuProposals, houseInfo, notifications,
         banner, dismissBanner: () => setBanner(null),
         error, clearError: () => setError(''),
         reload, createFamily, joinFamily, updateProfile,
@@ -598,6 +724,8 @@ export function StoreProvider({ uid, email, children }: { uid: string; email: st
         addAlbum, deleteAlbum, addAlbumPhoto, deleteAlbumPhoto,
         addTask, toggleTask, deleteTask,
         toggleDishDay, toggleDishDone, salgoDishDay, redeemDishVoucher,
+        saveMenuDay, clearMenuDay, addMenuProposal, voteMenuProposal, deleteMenuProposal,
+        addHouseInfo, deleteHouseInfo,
         memberName,
       }}
     >

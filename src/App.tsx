@@ -12,6 +12,8 @@ import Peliculas from './modules/Peliculas'
 import Super from './modules/Super'
 import Tareas from './modules/Tareas'
 import Loza from './modules/Loza'
+import Menu from './modules/Menu'
+import DatosCasa from './modules/DatosCasa'
 import Albumes from './modules/Albumes'
 import Perfil from './modules/Perfil'
 
@@ -23,6 +25,7 @@ const MAIN_TABS = [
 ]
 
 const MORE_TABS = [
+  { id: 'menu', label: 'Menú de la semana', desc: 'Comidas por día y votación Sí / No', icon: '🍝' },
   { id: 'panoramas', label: 'Panoramas', desc: 'Ideas de salidas con links y votación', icon: '🌿' },
   { id: 'peliculas', label: 'Películas', desc: 'Lista compartida con género y duración', icon: '🎬' },
   { id: 'albumes', label: 'Álbumes', desc: 'Fotos compartidas de sus salidas', icon: '📸' },
@@ -67,7 +70,7 @@ function Shell() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const isMoreActive = !showProfile && MORE_TABS.some((m) => m.id === tab)
+  const isMoreActive = !showProfile && (MORE_TABS.some((m) => m.id === tab) || tab === 'datos')
 
   return (
     <div className="app-shell">
@@ -115,6 +118,8 @@ function Shell() {
           : tab === 'loza' ? <Loza />
           : tab === 'tareas' ? <Tareas />
           : tab === 'super' ? <Super />
+          : tab === 'menu' ? <Menu go={go} />
+          : tab === 'datos' ? <DatosCasa />
           : tab === 'panoramas' ? <Panoramas go={go} />
           : tab === 'peliculas' ? <Peliculas />
           : <Albumes />}
@@ -147,6 +152,18 @@ function Shell() {
                 <span className="muted">→</span>
               </button>
             ))}
+
+            <div style={{ borderTop: '1px solid var(--line)', paddingTop: 8, marginTop: 2 }}>
+              <button
+                type="button"
+                className="btn ghost full sm"
+                style={{ justifyContent: 'space-between', padding: '10px 12px' }}
+                onClick={() => go('datos')}
+              >
+                <span>🏠 Datos de la casa</span>
+                <span className="xs muted">Wi-Fi, números, links →</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
