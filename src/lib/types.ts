@@ -1,0 +1,107 @@
+export interface FamilyGroup {
+  id: string
+  name: string
+  code: string
+  created_by: string
+  created_at: string
+}
+
+export interface FamilyMember {
+  id: string
+  family_id: string
+  user_id: string
+  name: string
+  avatar_path: string | null
+  color: string
+  role: string
+  created_at: string
+}
+
+export type OutingStatus = 'idea' | 'confirmed' | 'done'
+export type VoteValue = 'yes' | 'maybe' | 'no'
+
+export interface Outing {
+  id: string
+  family_id: string
+  created_by: string
+  title: string
+  icon: string
+  ig_url: string
+  tiktok_url: string
+  place: string
+  date: string
+  time: string
+  note: string
+  status: OutingStatus
+  created_at: string
+}
+
+export interface OutingVote {
+  id: string
+  outing_id: string
+  family_id: string
+  user_id: string
+  vote: VoteValue
+  updated_at: string
+}
+
+export interface Movie {
+  id: string
+  family_id: string
+  created_by: string
+  title: string
+  platform: string
+  link: string
+  note: string
+  watched: boolean
+  watched_at: string | null
+  rating: number | null
+  votes: string[]
+  created_at: string
+}
+
+export interface GroceryItem {
+  id: string
+  family_id: string
+  created_by: string
+  title: string
+  category: string
+  qty: string
+  checked: boolean
+  checked_by: string | null
+  created_at: string
+}
+
+export interface Album {
+  id: string
+  family_id: string
+  created_by: string
+  outing_id: string | null
+  title: string
+  description: string
+  date: string
+  cover_path: string | null
+  created_at: string
+}
+
+export interface AlbumPhoto {
+  id: string
+  album_id: string
+  family_id: string
+  uploaded_by: string
+  path: string
+  caption: string
+  size: number
+  created_at: string
+}
+
+export interface FamNotification {
+  id: string
+  family_id: string
+  sender_id: string
+  sender_name: string
+  title: string
+  body: string
+  section: string
+  created_at: string
+}
