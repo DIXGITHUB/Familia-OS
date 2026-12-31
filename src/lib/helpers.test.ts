@@ -33,7 +33,7 @@ describe('helpers', () => {
 
   it('calcula estadísticas del Rewind 2027', () => {
     const members: FamilyMember[] = [
-      { id: 'm1', family_id: 'f1', user_id: 'u1', name: 'Dante', avatar_path: null, color: '#22c55e', role: 'admin', created_at: '' },
+      { id: 'm1', family_id: 'f1', user_id: 'u1', name: 'Dante', avatar_path: null, color: '#22c55e', role: 'admin', can_edit_dishes: true, created_at: '' },
     ]
     const outings: Outing[] = [
       { id: 'o1', family_id: 'f1', created_by: 'u1', title: 'Playa', icon: '🏖️', ig_url: '', tiktok_url: '', place: 'Viña', date: '2027-02-10', time: '11:00', note: '', status: 'done', created_at: '2027-02-01' },
@@ -63,9 +63,9 @@ describe('helpers', () => {
     expect(days[6].label).toBe('Domingo')
 
     const members: FamilyMember[] = [
-      { id: '1', family_id: 'f1', user_id: 'u-mama', name: 'Mamá', avatar_path: null, color: '#ec4899', role: 'member', created_at: '' },
-      { id: '2', family_id: 'f1', user_id: 'u-dante', name: 'Dante', avatar_path: null, color: '#0ea5e9', role: 'admin', created_at: '' },
-      { id: '3', family_id: 'f1', user_id: 'u-rapha', name: 'Raphael', avatar_path: null, color: '#22c55e', role: 'member', created_at: '' },
+      { id: '1', family_id: 'f1', user_id: 'u-mama', name: 'Mamá', avatar_path: null, color: '#ec4899', role: 'member', can_edit_dishes: false, created_at: '' },
+      { id: '2', family_id: 'f1', user_id: 'u-dante', name: 'Dante', avatar_path: null, color: '#0ea5e9', role: 'admin', can_edit_dishes: true, created_at: '' },
+      { id: '3', family_id: 'f1', user_id: 'u-rapha', name: 'Raphael', avatar_path: null, color: '#22c55e', role: 'member', can_edit_dishes: true, created_at: '' },
     ]
     expect(findOtherDishPartner(members, 'u-dante')?.user_id).toBe('u-rapha')
     expect(findOtherDishPartner(members, 'u-rapha')?.user_id).toBe('u-dante')

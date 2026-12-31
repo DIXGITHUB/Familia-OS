@@ -14,6 +14,7 @@ export interface FamilyMember {
   avatar_path: string | null
   color: string
   role: string
+  can_edit_dishes: boolean
   created_at: string
 }
 
@@ -83,6 +84,8 @@ export interface DishDay {
   assigned_by: string
   swapped_from: string | null
   reason: string
+  voucher_id: string | null
+  note: string
   done: boolean
   updated_at: string
 }
@@ -128,6 +131,22 @@ export interface HouseInfo {
   value: string
   link: string
   note: string
+  created_at: string
+}
+
+export interface PollOption {
+  id: string
+  label: string
+  votes: string[]
+}
+
+export interface FamPoll {
+  id: string
+  family_id: string
+  created_by: string
+  question: string
+  options: PollOption[]
+  closed: boolean
   created_at: string
 }
 

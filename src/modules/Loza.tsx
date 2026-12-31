@@ -2,22 +2,34 @@ import { useMemo, useState } from 'react'
 import { Avatar } from '../components/Avatar'
 import { findOtherDishPartner, fmtDate, startOfWeekISO, todayISO, weekDays } from '../lib/helpers'
 import { useStore } from '../lib/store'
+import type { DishDay } from '../lib/types'
 
 export default function Loza() {
   const {
-    uid, members, dishes, vouchers,
-    toggleDishDay, toggleDishDone, salgoDishDay, redeemDishVoucher, memberName,
+    uid, me, members, dishes, vouchers,
+    toggleDishDay, toggleDishDone, setDishNote, salgoDishDay, undoDishSwap, redeemDishVoucher,
+    updateMemberPermissions, memberName,
   } = useStore()
+
   const [weekOffset, setWeekOffset] = useState(0)
-  const [pickSalgoFor, setPickSalgoFor] = useState<string | null>(null)
+  const [confirmSwap, setConfirmSwap] = useState<{ day: DishDay; toUid: string; reason: 'salgo' | 'enfermo' } | null>(null)
+  const [noteDay, setNoteDay] = useState<DishDay | null>(null)
+  const [noteText, setNoteText] = useState('')
+  const [showAdminCfg, setShowAdminCfg] = useState(false)
+
+  const isAdmin = me?.role === 'admin'
+  const canEdit = !!me?.can_edit_dishes
+
+  const dishPlayers = useMemo(() => {
+    const enabled = members.filter((m) => m.can_edit_dishes)
+    return enabled.length ? enabled : members
+  }, [members])
 
   const monday = startOfWeekISO(weekOffset)
   const days = useMemo(() => weekDays(monday), [monday])
   const today = todayISO()
-
   const openVouchers = useMemo(() => vouchers.filter((v) => !v.redeemed_date), [vouchers])
 
-  // Resumen agrupado de vales activos (owner -> owed_by)
   const voucherSummary = useMemo(() => {
     const map = new Map<string, { ownerId: string; owedBy: string; count: number }>()
     for (const v of openVouchers) {
@@ -44,7 +56,20 @@ export default function Loza() {
           <h1 className="h1">Loza semanal</h1>
           <div className="small muted">Días completos · visible para toda la familia</div>
         </div>
+        {isAdmin && (
+          <button type="button" className="btn soft sm" onClick={() => setShowAdminCfg(true)}>
+            ⚙️ Permisos
+          </button>
+        )}
       </div>
+
+      {!canEdit && (
+        <div className="card" style={{ background: 'var(--bg-soft)', padding: '10px 14px' }}>
+          <div className="small muted" style={{ fontWeight: 600 }}>
+            👀 Modo lectura — puedes ver a quién le toca cada día y los vales activos.
+          </div>
+        </div>
+      )}
 
       <div className="card row between nw" style={{ padding: '10px 12px' }}>
         <button className="btn ghost sm" onClick={() => setWeekOffset((w) => w - 1)}>←</button>
@@ -62,7 +87,7 @@ export default function Loza() {
         </div>
         {!voucherSummary.length ? (
           <div className="small muted">
-            Sin vales pendientes. Cuando alguien toca <b>Salgo</b>, el día pasa al otro y gana <b>+1 vale</b> para cobrar un día completo después.
+            Sin vales pendientes. Al tocar <b>Salgo</b> o <b>Enfermo</b>, el día pasa al otro y gana <b>+1 vale</b>.
           </div>
         ) : (
           <div className="col" style={{ gap: 6 }}>
@@ -83,11 +108,11 @@ export default function Loza() {
           const entry = dishes.find((x) => x.day_date === d.iso) ?? null
           const assignee = entry ? members.find((m) => m.user_id === entry.assigned_to) ?? null : null
           const isToday = d.iso === today
-          const autoPartner = entry ? findOtherDishPartner(members, entry.assigned_to) : null
+          const autoPartner = entry ? findOtherDishPartner(dishPlayers, entry.assigned_to) : null
           const myAvailableVoucher = entry
             ? openVouchers.find((v) => v.owner_id === entry.assigned_to) ?? null
             : null
-          const otherMembers = entry ? members.filter((m) => m.user_id !== entry.assigned_to) : []
+          const isSwapped = !!(entry?.swapped_from && (entry.reason === 'salgo' || entry.reason === 'enfermo'))
 
           return (
             <article
@@ -117,49 +142,61 @@ export default function Loza() {
                     <div className="row" style={{ gap: 6 }}>
                       <span className="h3">{d.label}</span>
                       {isToday && <span className="pill" style={{ padding: '2px 7px', fontSize: 10.5 }}>HOY</span>}
+                      {entry?.reason === 'enfermo' && <span className="pill warn" style={{ padding: '2px 7px', fontSize: 10.5 }}>🤒 Enfermo</span>}
+                      {entry?.reason === 'salgo' && <span className="pill warn" style={{ padding: '2px 7px', fontSize: 10.5 }}>🏃 Salgo</span>}
                     </div>
                     <div className="xs muted">
                       {!entry
-                        ? 'Día libre · toca para seleccionar'
-                        : entry.reason === 'salgo' && entry.swapped_from
-                          ? `Cubriendo salida de ${memberName(entry.swapped_from)} (+1 vale)`
-                          : entry.reason === 'vale' && entry.swapped_from
-                            ? `Vale cobrado por ${memberName(entry.swapped_from)}`
-                            : 'Día completo de loza'}
+                        ? (canEdit ? 'Día libre · toca para seleccionar' : 'Sin asignar todavía')
+                        : entry.reason === 'enfermo' && entry.swapped_from
+                          ? `Cubriendo por enfermedad de ${memberName(entry.swapped_from)} (+1 vale)`
+                          : entry.reason === 'salgo' && entry.swapped_from
+                            ? `Cubriendo salida de ${memberName(entry.swapped_from)} (+1 vale)`
+                            : entry.reason === 'vale' && entry.swapped_from
+                              ? `Vale cobrado por ${memberName(entry.swapped_from)}`
+                              : 'Día completo de loza'}
                     </div>
                   </div>
                 </div>
 
                 {entry ? (
-                  <button
-                    type="button"
-                    className={'grocery-check' + (entry.done ? ' on' : '')}
-                    onClick={() => void toggleDishDone(entry)}
-                    aria-label={entry.done ? 'Loza hecha' : 'Marcar loza hecha'}
-                  >
-                    {entry.done ? '✓' : ''}
-                  </button>
+                  canEdit ? (
+                    <button
+                      type="button"
+                      className={'grocery-check' + (entry.done ? ' on' : '')}
+                      onClick={() => void toggleDishDone(entry)}
+                      aria-label={entry.done ? 'Loza hecha' : 'Marcar loza hecha'}
+                    >
+                      {entry.done ? '✓' : ''}
+                    </button>
+                  ) : (
+                    entry.done && <span className="pill">✓ Lista</span>
+                  )
                 ) : (
-                  <button className="btn soft sm" onClick={() => void toggleDishDay(d.iso, uid)}>
-                    + Me anoto
-                  </button>
+                  canEdit && (
+                    <button type="button" className="btn soft sm" onClick={() => void toggleDishDay(d.iso, uid)}>
+                      + Me anoto
+                    </button>
+                  )
                 )}
               </div>
 
               {!entry ? (
-                <div className="row" style={{ gap: 6 }}>
-                  {members.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      className="chip-btn"
-                      onClick={() => void toggleDishDay(d.iso, m.user_id)}
-                      style={{ padding: '4px 10px', fontSize: 12 }}
-                    >
-                      {m.name}
-                    </button>
-                  ))}
-                </div>
+                canEdit && (
+                  <div className="row" style={{ gap: 6 }}>
+                    {dishPlayers.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        className="chip-btn"
+                        onClick={() => void toggleDishDay(d.iso, m.user_id)}
+                        style={{ padding: '4px 10px', fontSize: 12 }}
+                      >
+                        {m.name}
+                      </button>
+                    ))}
+                  </div>
+                )
               ) : (
                 <div className="col" style={{ gap: 8 }}>
                   <div className="row between">
@@ -170,64 +207,69 @@ export default function Loza() {
                       </span>
                     </div>
 
-                    <div className="row" style={{ gap: 6 }}>
-                      {autoPartner && (
-                        <button
-                          type="button"
-                          className="btn sm"
-                          style={{ background: 'linear-gradient(180deg, #f59e0b 0%, #d97706 100%)', boxShadow: '0 4px 12px -4px rgba(217,119,6,0.45)' }}
-                          onClick={() => {
-                            if (otherMembers.length <= 1) {
-                              void salgoDishDay(entry, autoPartner.user_id)
-                            } else {
-                              void salgoDishDay(entry, autoPartner.user_id)
-                            }
-                          }}
-                          title={`Pasa el día a ${autoPartner.name} y le da 1 vale`}
-                        >
-                          🏃 Salgo → {autoPartner.name}
-                        </button>
-                      )}
-                      {otherMembers.length > 1 && (
+                    {canEdit && (
+                      <div className="row" style={{ gap: 5 }}>
                         <button
                           type="button"
                           className="btn ghost sm"
-                          onClick={() => setPickSalgoFor(pickSalgoFor === entry.id ? null : entry.id)}
-                          title="Elegir a quién pasar el día"
+                          onClick={() => { setNoteDay(entry); setNoteText(entry.note || '') }}
+                          title="Nota opcional del día"
                         >
-                          Otro
+                          📝
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn ghost sm"
-                        onClick={() => void toggleDishDay(d.iso, entry.assigned_to)}
-                      >
-                        Quitar
-                      </button>
-                    </div>
+                        <button
+                          type="button"
+                          className="btn ghost sm"
+                          onClick={() => void toggleDishDay(d.iso, entry.assigned_to)}
+                        >
+                          Quitar
+                        </button>
+                      </div>
+                    )}
                   </div>
 
-                  {pickSalgoFor === entry.id && (
-                    <div className="row" style={{ gap: 6, background: 'var(--bg)', padding: 8, borderRadius: 12 }}>
-                      <span className="xs muted" style={{ fontWeight: 700 }}>Pasar día (+1 vale) a:</span>
-                      {otherMembers.map((m) => (
-                        <button
-                          key={m.id}
-                          type="button"
-                          className="chip-btn"
-                          onClick={() => {
-                            setPickSalgoFor(null)
-                            void salgoDishDay(entry, m.user_id)
-                          }}
-                        >
-                          {m.name}
-                        </button>
-                      ))}
+                  {entry.note && (
+                    <div className="xs muted" style={{ background: 'var(--bg)', padding: '6px 10px', borderRadius: 10 }}>
+                      📝 {entry.note}
                     </div>
                   )}
 
-                  {myAvailableVoucher && (
+                  {canEdit && (
+                    <div className="row" style={{ gap: 6 }}>
+                      {autoPartner && !isSwapped && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn sm"
+                            style={{ background: 'linear-gradient(180deg, #f59e0b 0%, #d97706 100%)', boxShadow: 'none' }}
+                            onClick={() => setConfirmSwap({ day: entry, toUid: autoPartner.user_id, reason: 'salgo' })}
+                          >
+                            🏃 Salgo
+                          </button>
+                          <button
+                            type="button"
+                            className="btn sm"
+                            style={{ background: 'linear-gradient(180deg, #ef4444 0%, #dc2626 100%)', boxShadow: 'none' }}
+                            onClick={() => setConfirmSwap({ day: entry, toUid: autoPartner.user_id, reason: 'enfermo' })}
+                          >
+                            🤒 Enfermo
+                          </button>
+                        </>
+                      )}
+
+                      {isSwapped && (
+                        <button
+                          type="button"
+                          className="btn soft sm"
+                          onClick={() => void undoDishSwap(entry)}
+                        >
+                          ↩️ Volver a este día (quitar vale a {memberName(entry.assigned_to)})
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {canEdit && myAvailableVoucher && (
                     <button
                       type="button"
                       className="btn soft sm full"
@@ -242,6 +284,87 @@ export default function Loza() {
           )
         })}
       </div>
+
+      {confirmSwap && (
+        <div className="modal-backdrop" onClick={() => setConfirmSwap(null)}>
+          <div className="modal-card col" onClick={(e) => e.stopPropagation()}>
+            <h2 className="h2">
+              {confirmSwap.reason === 'enfermo' ? '🤒 Confirmar Enfermo' : '🏃 Confirmar Salgo'}
+            </h2>
+            <p className="small muted" style={{ margin: 0 }}>
+              El día completo del <b>{fmtDate(confirmSwap.day.day_date)}</b> pasará automáticamente a <b>{memberName(confirmSwap.toUid)}</b> y le dará <b>+1 vale de día completo</b>.
+              {' '}Si después te arrepientes o te mejoras, puedes volver a este día y se le quita el vale.
+            </p>
+            <div className="row" style={{ gap: 8 }}>
+              <button type="button" className="btn ghost grow" onClick={() => setConfirmSwap(null)}>Cancelar</button>
+              <button
+                type="button"
+                className="btn grow"
+                onClick={() => {
+                  const s = confirmSwap
+                  setConfirmSwap(null)
+                  void salgoDishDay(s.day, s.toUid, s.reason)
+                }}
+              >
+                Confirmar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {noteDay && (
+        <div className="modal-backdrop" onClick={() => setNoteDay(null)}>
+          <form
+            className="modal-card col"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault()
+              const target = noteDay
+              setNoteDay(null)
+              void setDishNote(target, noteText)
+            }}
+          >
+            <div className="row between">
+              <h2 className="h2">Nota · {fmtDate(noteDay.day_date)}</h2>
+              <button type="button" className="btn ghost sm" onClick={() => setNoteDay(null)}>Cerrar</button>
+            </div>
+            <input className="input" autoFocus value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder="Ej: Queda olla remojando, lavé todo temprano…" />
+            <button className="btn full" type="submit">Guardar nota</button>
+          </form>
+        </div>
+      )}
+
+      {showAdminCfg && isAdmin && (
+        <div className="modal-backdrop" onClick={() => setShowAdminCfg(false)}>
+          <div className="modal-card col" onClick={(e) => e.stopPropagation()}>
+            <div className="row between">
+              <h2 className="h2">¿Quiénes editan Loza?</h2>
+              <button type="button" className="btn ghost sm" onClick={() => setShowAdminCfg(false)}>Listo</button>
+            </div>
+            <p className="small muted" style={{ margin: 0 }}>
+              Activa los 2 miembros que seleccionan y cambian días de loza. Los demás solo verán el calendario y los vales.
+            </p>
+            <div className="col" style={{ gap: 8 }}>
+              {members.map((m) => (
+                <div key={m.id} className="row between" style={{ background: 'var(--bg)', padding: '8px 10px', borderRadius: 12 }}>
+                  <div className="row nw" style={{ gap: 8 }}>
+                    <Avatar member={m} size={30} />
+                    <span style={{ fontWeight: 700, fontSize: 14 }}>{m.name}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className={'btn sm ' + (m.can_edit_dishes ? '' : 'ghost')}
+                    onClick={() => void updateMemberPermissions(m.id, { can_edit_dishes: !m.can_edit_dishes })}
+                  >
+                    {m.can_edit_dishes ? '✓ Puede editar' : 'Solo ver'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

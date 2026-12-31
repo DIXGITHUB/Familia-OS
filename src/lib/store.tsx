@@ -4,7 +4,7 @@ import { hapticTap, showInstantNotification } from './notify'
 import { removeFamPhotos } from './media'
 import type {
   Album, AlbumPhoto, DishDay, DishVoucher, FamNotification, FamilyGroup, FamilyMember,
-  FamTask, GroceryItem, HouseInfo, MenuDay, MenuProposal, Movie, Outing, OutingStatus, OutingVote, VoteValue,
+  FamPoll, FamTask, GroceryItem, HouseInfo, MenuDay, MenuProposal, Movie, Outing, OutingStatus, OutingVote, VoteValue,
 } from './types'
 
 interface LiveBanner {
@@ -34,6 +34,7 @@ interface StoreValue {
   menuDays: MenuDay[]
   menuProposals: MenuProposal[]
   houseInfo: HouseInfo[]
+  polls: FamPoll[]
   notifications: FamNotification[]
   banner: LiveBanner | null
   dismissBanner: () => void
@@ -43,6 +44,7 @@ interface StoreValue {
   createFamily: (groupName: string, memberName: string, color: string) => Promise<void>
   joinFamily: (code: string, memberName: string, color: string) => Promise<void>
   updateProfile: (patch: { name?: string; color?: string; avatar_path?: string | null }) => Promise<void>
+  updateMemberPermissions: (memberId: string, patch: { role?: 'admin' | 'member'; can_edit_dishes?: boolean }) => Promise<void>
   addOuting: (o: Omit<Outing, 'id' | 'family_id' | 'created_by' | 'created_at' | 'status'>) => Promise<void>
   voteOuting: (outingId: string, vote: VoteValue) => Promise<void>
   setOutingStatus: (outingId: string, status: OutingStatus) => Promise<void>
@@ -64,7 +66,9 @@ interface StoreValue {
   deleteTask: (taskId: string) => Promise<void>
   toggleDishDay: (dayDate: string, targetUid: string) => Promise<void>
   toggleDishDone: (day: DishDay) => Promise<void>
-  salgoDishDay: (day: DishDay, toUid: string) => Promise<void>
+  setDishNote: (day: DishDay, note: string) => Promise<void>
+  salgoDishDay: (day: DishDay, toUid: string, reason?: 'salgo' | 'enfermo') => Promise<void>
+  undoDishSwap: (day: DishDay) => Promise<void>
   redeemDishVoucher: (day: DishDay, voucher: DishVoucher) => Promise<void>
   saveMenuDay: (dayDate: string, meal: string, ingredients: string) => Promise<void>
   clearMenuDay: (dayDate: string) => Promise<void>
@@ -73,6 +77,10 @@ interface StoreValue {
   deleteMenuProposal: (proposalId: string) => Promise<void>
   addHouseInfo: (h: { icon: string; title: string; value: string; link: string; note: string }) => Promise<void>
   deleteHouseInfo: (infoId: string) => Promise<void>
+  addPoll: (question: string, optionLabels: string[]) => Promise<void>
+  votePoll: (poll: FamPoll, optionId: string) => Promise<void>
+  togglePollClosed: (poll: FamPoll) => Promise<void>
+  deletePoll: (pollId: string) => Promise<void>
   memberName: (userId: string) => string
 }
 
@@ -104,6 +112,7 @@ export function StoreProvider({ uid, email, children }: { uid: string; email: st
   const [menuDays, setMenuDays] = useState<MenuDay[]>([])
   const [menuProposals, setMenuProposals] = useState<MenuProposal[]>([])
   const [houseInfo, setHouseInfo] = useState<HouseInfo[]>([])
+  const [polls, setPolls] = useState<FamPoll[]>([])
   const [notifications, setNotifications] = useState<FamNotification[]>([])
 
   useEffect(() => {
@@ -125,7 +134,7 @@ export function StoreProvider({ uid, email, children }: { uid: string; email: st
   )
 
   const loadFamilyData = useCallback(async (familyId: string) => {
-    const [gRes, mRes, oRes, vRes, mvRes, grRes, alRes, phRes, tkRes, dsRes, vcRes, mdRes, mpRes, hiRes, ntRes] = await Promise.all([
+    const [gRes, mRes, oRes, vRes, mvRes, grRes, alRes, phRes, tkRes, dsRes, vcRes, mdRes, mpRes, hiRes, plRes, ntRes] = await Promise.all([
       supabase.from('fam_groups').select('*').eq('id', familyId).single(),
       supabase.from('fam_members').select('*').eq('family_id', familyId).order('created_at'),
       supabase.from('fam_outings').select('*').eq('family_id', familyId).order('created_at', { ascending: false }),
@@ -140,6 +149,7 @@ export function StoreProvider({ uid, email, children }: { uid: string; email: st
       supabase.from('fam_menu_days').select('*').eq('family_id', familyId).order('day_date'),
       supabase.from('fam_menu_proposals').select('*').eq('family_id', familyId).order('created_at', { ascending: false }),
       supabase.from('fam_house_info').select('*').eq('family_id', familyId).order('created_at', { ascending: false }),
+      supabase.from('fam_polls').select('*').eq('family_id', familyId).order('created_at', { ascending: false }),
       supabase.from('fam_notifications').select('*').eq('family_id', familyId).order('created_at', { ascending: false }).limit(30),
     ])
     if (gRes.data) setGroup(gRes.data as FamilyGroup)
@@ -156,6 +166,7 @@ export function StoreProvider({ uid, email, children }: { uid: string; email: st
     if (mdRes.data) setMenuDays(mdRes.data as MenuDay[])
     if (mpRes.data) setMenuProposals(mpRes.data as MenuProposal[])
     if (hiRes.data) setHouseInfo(hiRes.data as HouseInfo[])
+    if (plRes.data) setPolls(plRes.data as FamPoll[])
     if (ntRes.data) setNotifications(ntRes.data as FamNotification[])
   }, [])
 
@@ -205,6 +216,7 @@ export function StoreProvider({ uid, email, children }: { uid: string; email: st
       .on('postgres_changes', { event: '*', schema: 'public', table: 'fam_menu_days', filter: `family_id=eq.${fid}` }, () => void loadFamilyData(fid))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'fam_menu_proposals', filter: `family_id=eq.${fid}` }, () => void loadFamilyData(fid))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'fam_house_info', filter: `family_id=eq.${fid}` }, () => void loadFamilyData(fid))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'fam_polls', filter: `family_id=eq.${fid}` }, () => void loadFamilyData(fid))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'fam_notifications', filter: `family_id=eq.${fid}` }, (payload) => {
         const n = payload.new as FamNotification
         setNotifications((cur) => [n, ...cur.filter((x) => x.id !== n.id)].slice(0, 30))
@@ -263,6 +275,14 @@ export function StoreProvider({ uid, email, children }: { uid: string; email: st
     const { error: err } = await supabase.from('fam_members').update(patch).eq('id', me.id)
     if (err) { setError(err.message); return }
     setMembers((cur) => cur.map((m) => (m.id === me.id ? { ...m, ...patch } : m)))
+  }
+
+  const updateMemberPermissions = async (memberId: string, patch: { role?: 'admin' | 'member'; can_edit_dishes?: boolean }) => {
+    if (me?.role !== 'admin') return
+    const { error: err } = await supabase.from('fam_members').update(patch).eq('id', memberId)
+    if (err) { setError(err.message); return }
+    setMembers((cur) => cur.map((m) => (m.id === memberId ? { ...m, ...patch } : m)))
+    void hapticTap()
   }
 
   const addOuting: StoreValue['addOuting'] = async (o) => {
@@ -529,24 +549,17 @@ export function StoreProvider({ uid, email, children }: { uid: string; email: st
     void hapticTap()
   }
 
-  const salgoDishDay = async (day: DishDay, toUid: string) => {
+  const setDishNote = async (day: DishDay, note: string) => {
+    const clean = note.trim()
+    const { error: err } = await supabase.from('fam_dishes').update({ note: clean, updated_at: new Date().toISOString() }).eq('id', day.id)
+    if (err) { setError(err.message); return }
+    setDishes((cur) => cur.map((d) => (d.id === day.id ? { ...d, note: clean } : d)))
+  }
+
+  const salgoDishDay = async (day: DishDay, toUid: string, reason: 'salgo' | 'enfermo' = 'salgo') => {
     if (!group) return
     const fromUid = day.assigned_to
     if (fromUid === toUid) return
-    const { data: updatedDay, error: err1 } = await supabase
-      .from('fam_dishes')
-      .update({
-        assigned_to: toUid,
-        assigned_by: uid,
-        swapped_from: fromUid,
-        reason: 'salgo',
-        done: false,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', day.id)
-      .select()
-      .single()
-    if (err1) { setError(err1.message); return }
 
     const { data: newVoucher, error: err2 } = await supabase
       .from('fam_dish_vouchers')
@@ -561,12 +574,72 @@ export function StoreProvider({ uid, email, children }: { uid: string; email: st
       .single()
     if (err2) { setError(err2.message); return }
 
+    const voucherId = (newVoucher as DishVoucher).id
+    const { data: updatedDay, error: err1 } = await supabase
+      .from('fam_dishes')
+      .update({
+        assigned_to: toUid,
+        assigned_by: uid,
+        swapped_from: fromUid,
+        reason,
+        voucher_id: voucherId,
+        done: false,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', day.id)
+      .select()
+      .single()
+    if (err1) { setError(err1.message); return }
+
     if (updatedDay) setDishes((cur) => cur.map((d) => (d.id === day.id ? (updatedDay as DishDay) : d)))
     if (newVoucher) setVouchers((cur) => [newVoucher as DishVoucher, ...cur])
     void hapticTap()
+    const label = reason === 'enfermo' ? '🤒 Enfermo — cambio de loza' : '🏃 Salgo — cambio de loza'
+    const verb = reason === 'enfermo' ? 'marcó Enfermo' : 'sale'
     void sendFamilyAlert(
-      '🍽️ Salgo — cambio de loza',
-      `${memberName(fromUid)} sale el ${day.day_date}. Le toca a ${memberName(toUid)} (+1 vale de día completo).`,
+      label,
+      `${memberName(fromUid)} ${verb} el ${day.day_date}. Le toca a ${memberName(toUid)} (+1 vale de día completo).`,
+      'loza',
+    )
+  }
+
+  const undoDishSwap = async (day: DishDay) => {
+    if (!group || !day.swapped_from) return
+    const prevOwner = day.swapped_from
+    const coveredBy = day.assigned_to
+    const { data: updatedDay, error: err1 } = await supabase
+      .from('fam_dishes')
+      .update({
+        assigned_to: prevOwner,
+        assigned_by: uid,
+        swapped_from: null,
+        reason: '',
+        voucher_id: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', day.id)
+      .select()
+      .single()
+    if (err1) { setError(err1.message); return }
+
+    // Eliminar el vale otorgado al otro por este día
+    let removedVoucherId = day.voucher_id
+    if (removedVoucherId) {
+      await supabase.from('fam_dish_vouchers').delete().eq('id', removedVoucherId)
+    } else {
+      const match = vouchers.find((v) => !v.redeemed_date && v.owner_id === coveredBy && v.owed_by === prevOwner && v.source_date === day.day_date)
+      if (match) {
+        removedVoucherId = match.id
+        await supabase.from('fam_dish_vouchers').delete().eq('id', match.id)
+      }
+    }
+
+    if (updatedDay) setDishes((cur) => cur.map((d) => (d.id === day.id ? (updatedDay as DishDay) : d)))
+    if (removedVoucherId) setVouchers((cur) => cur.filter((v) => v.id !== removedVoucherId))
+    void hapticTap()
+    void sendFamilyAlert(
+      '↩️ Loza restaurada',
+      `${memberName(prevOwner)} volvió a tomar la loza del ${day.day_date} y se quitó el vale a ${memberName(coveredBy)}.`,
       'loza',
     )
   }
@@ -710,22 +783,71 @@ export function StoreProvider({ uid, email, children }: { uid: string; email: st
     setHouseInfo((cur) => cur.filter((x) => x.id !== infoId))
   }
 
+  const addPoll = async (question: string, optionLabels: string[]) => {
+    if (!group) return
+    const cleanOpts = optionLabels
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((label, idx) => ({ id: `opt-${idx + 1}-${Date.now().toString(36)}`, label, votes: [] as string[] }))
+    if (cleanOpts.length < 2) return
+    const { data, error: err } = await supabase
+      .from('fam_polls')
+      .insert({ family_id: group.id, created_by: uid, question: question.trim(), options: cleanOpts, closed: false })
+      .select()
+      .single()
+    if (err) { setError(err.message); return }
+    if (data) setPolls((cur) => [data as FamPoll, ...cur])
+    void hapticTap()
+    void sendFamilyAlert('📊 Nueva encuesta', `${me?.name || 'Alguien'} preguntó: ${question.trim()}`, 'encuestas')
+  }
+
+  const votePoll = async (poll: FamPoll, optionId: string) => {
+    if (poll.closed) return
+    const opts = Array.isArray(poll.options) ? poll.options : []
+    const next = opts.map((o) => {
+      const curVotes = Array.isArray(o.votes) ? o.votes : []
+      const hasMe = curVotes.includes(uid)
+      if (o.id === optionId) {
+        return { ...o, votes: hasMe ? curVotes.filter((x) => x !== uid) : [...curVotes, uid] }
+      }
+      return { ...o, votes: curVotes.filter((x) => x !== uid) }
+    })
+    const { error: err } = await supabase.from('fam_polls').update({ options: next }).eq('id', poll.id)
+    if (err) { setError(err.message); return }
+    setPolls((cur) => cur.map((p) => (p.id === poll.id ? { ...p, options: next } : p)))
+    void hapticTap()
+  }
+
+  const togglePollClosed = async (poll: FamPoll) => {
+    const closed = !poll.closed
+    const { error: err } = await supabase.from('fam_polls').update({ closed }).eq('id', poll.id)
+    if (err) { setError(err.message); return }
+    setPolls((cur) => cur.map((p) => (p.id === poll.id ? { ...p, closed } : p)))
+  }
+
+  const deletePoll = async (pollId: string) => {
+    const { error: err } = await supabase.from('fam_polls').delete().eq('id', pollId)
+    if (err) { setError(err.message); return }
+    setPolls((cur) => cur.filter((p) => p.id !== pollId))
+  }
+
   return (
     <Ctx.Provider
       value={{
         uid, email, loading, online, group, me, members,
-        outings, votes, movies, grocery, albums, photos, tasks, dishes, vouchers, menuDays, menuProposals, houseInfo, notifications,
+        outings, votes, movies, grocery, albums, photos, tasks, dishes, vouchers, menuDays, menuProposals, houseInfo, polls, notifications,
         banner, dismissBanner: () => setBanner(null),
         error, clearError: () => setError(''),
-        reload, createFamily, joinFamily, updateProfile,
+        reload, createFamily, joinFamily, updateProfile, updateMemberPermissions,
         addOuting, voteOuting, setOutingStatus, deleteOuting,
         addMovie, toggleMovieVote, markMovieWatched, deleteMovie,
         addGrocery, toggleGrocery, clearCheckedGrocery, deleteGrocery,
         addAlbum, deleteAlbum, addAlbumPhoto, deleteAlbumPhoto,
         addTask, toggleTask, deleteTask,
-        toggleDishDay, toggleDishDone, salgoDishDay, redeemDishVoucher,
+        toggleDishDay, toggleDishDone, setDishNote, salgoDishDay, undoDishSwap, redeemDishVoucher,
         saveMenuDay, clearMenuDay, addMenuProposal, voteMenuProposal, deleteMenuProposal,
         addHouseInfo, deleteHouseInfo,
+        addPoll, votePoll, togglePollClosed, deletePoll,
         memberName,
       }}
     >

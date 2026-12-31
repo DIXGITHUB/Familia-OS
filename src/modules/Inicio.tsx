@@ -5,7 +5,7 @@ import { useStore } from '../lib/store'
 
 export default function Inicio({ go }: { go: (tab: string) => void }) {
   const {
-    uid, group, me, members, outings, votes, movies, grocery, albums, photos, tasks, dishes, vouchers, menuDays, menuProposals, memberName,
+    uid, group, me, members, outings, votes, movies, grocery, albums, photos, tasks, dishes, vouchers, menuDays, polls, memberName,
   } = useStore()
   const [copied, setCopied] = useState(false)
 
@@ -17,6 +17,7 @@ export default function Inicio({ go }: { go: (tab: string) => void }) {
   const todayDish = dishes.find((d) => d.day_date === todayISO()) ?? null
   const openVouchers = vouchers.filter((v) => !v.redeemed_date).length
   const todayMenu = menuDays.find((d) => d.day_date === todayISO()) ?? null
+  const openPolls = polls.filter((p) => !p.closed).length
 
   const copyCode = async () => {
     if (!group?.code) return
@@ -66,9 +67,9 @@ export default function Inicio({ go }: { go: (tab: string) => void }) {
       </section>
 
       <div className="grid2">
-        <button type="button" className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('loza')}>
-          <b style={{ fontSize: 18 }}>{todayDish ? memberName(todayDish.assigned_to) : 'Libre'}</b>
-          <span>🍽️ Loza hoy{openVouchers ? ` · ${openVouchers} vale${openVouchers > 1 ? 's' : ''}` : ''}</span>
+        <button type="button" className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('panoramas')}>
+          <b>{outings.length}</b>
+          <span>🌿 Panoramas</span>
         </button>
         <button type="button" className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('tareas')}>
           <b>{pendingTasks}</b>
@@ -76,30 +77,29 @@ export default function Inicio({ go }: { go: (tab: string) => void }) {
         </button>
         <button type="button" className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('super')}>
           <b>{pendingGrocery}</b>
-          <span>🛒 Lista de compras</span>
+          <span>🛒 Comprar</span>
         </button>
-        <button type="button" className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('panoramas')}>
-          <b>{outings.length}</b>
-          <span>🌿 Panoramas</span>
+        <button type="button" className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('loza')}>
+          <b style={{ fontSize: 18 }}>{todayDish ? memberName(todayDish.assigned_to) : 'Libre'}</b>
+          <span>🍽️ Loza hoy{openVouchers ? ` · ${openVouchers} vale${openVouchers > 1 ? 's' : ''}` : ''}</span>
+        </button>
+        <button type="button" className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('menu')}>
+          <b style={{ fontSize: 15, lineHeight: 1.2 }}>{todayMenu?.meal || 'Sin definir'}</b>
+          <span>🍝 Menú de hoy</span>
         </button>
         <button type="button" className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('peliculas')}>
           <b>{pendingMovies}</b>
-          <span>🎬 Películas por ver</span>
+          <span>🎬 Películas</span>
+        </button>
+        <button type="button" className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('encuestas')}>
+          <b>{openPolls}</b>
+          <span>📊 Encuestas activas</span>
         </button>
         <button type="button" className="stat-box" style={{ textAlign: 'left' }} onClick={() => go('albumes')}>
           <b>{photos.length}</b>
           <span>📸 {albums.length} álbumes</span>
         </button>
       </div>
-
-      <button type="button" className="card row between nw" style={{ textAlign: 'left', gap: 12 }} onClick={() => go('menu')}>
-        <span style={{ fontSize: 28 }}>🍝</span>
-        <div className="grow">
-          <div className="xs muted" style={{ fontWeight: 700 }}>MENÚ DE HOY</div>
-          <div className="h3">{todayMenu?.meal || 'Sin definir · toca para ver o proponer'}</div>
-        </div>
-        {menuProposals.length > 0 && <span className="pill">{menuProposals.length} vot.</span>}
-      </button>
 
       {latestOuting && (() => {
         const t = tallyVotes(votes, latestOuting.id)

@@ -14,20 +14,22 @@ import Tareas from './modules/Tareas'
 import Loza from './modules/Loza'
 import Menu from './modules/Menu'
 import DatosCasa from './modules/DatosCasa'
+import Encuestas from './modules/Encuestas'
 import Albumes from './modules/Albumes'
 import Perfil from './modules/Perfil'
 
 const MAIN_TABS = [
   { id: 'inicio', label: 'Inicio', icon: '🏡' },
-  { id: 'loza', label: 'Loza', icon: '🍽️' },
+  { id: 'panoramas', label: 'Panoramas', icon: '🌿' },
   { id: 'tareas', label: 'Tareas', icon: '✅' },
-  { id: 'super', label: 'Compras', icon: '🛒' },
+  { id: 'super', label: 'Comprar', icon: '🛒' },
 ]
 
 const MORE_TABS = [
+  { id: 'loza', label: 'Loza', desc: 'Turnos semanales, Salgo, Enfermo y vales', icon: '🍽️' },
   { id: 'menu', label: 'Menú de la semana', desc: 'Comidas por día y votación Sí / No', icon: '🍝' },
-  { id: 'panoramas', label: 'Panoramas', desc: 'Ideas de salidas con links y votación', icon: '🌿' },
   { id: 'peliculas', label: 'Películas', desc: 'Lista compartida con género y duración', icon: '🎬' },
+  { id: 'encuestas', label: 'Encuestas', desc: 'Votaciones rápidas en vivo', icon: '📊' },
   { id: 'albumes', label: 'Álbumes', desc: 'Fotos compartidas de sus salidas', icon: '📸' },
 ]
 
@@ -115,13 +117,14 @@ function Shell() {
 
         {showProfile ? <Perfil onBack={() => setShowProfile(false)} />
           : tab === 'inicio' ? <Inicio go={go} />
-          : tab === 'loza' ? <Loza />
+          : tab === 'panoramas' ? <Panoramas go={go} />
           : tab === 'tareas' ? <Tareas />
           : tab === 'super' ? <Super />
+          : tab === 'loza' ? <Loza />
           : tab === 'menu' ? <Menu go={go} />
-          : tab === 'datos' ? <DatosCasa />
-          : tab === 'panoramas' ? <Panoramas go={go} />
           : tab === 'peliculas' ? <Peliculas />
+          : tab === 'encuestas' ? <Encuestas />
+          : tab === 'datos' ? <DatosCasa />
           : <Albumes />}
       </main>
 

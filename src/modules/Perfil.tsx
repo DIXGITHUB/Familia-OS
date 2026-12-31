@@ -7,7 +7,8 @@ import { useStore } from '../lib/store'
 import { supabase } from '../lib/supabase'
 
 export default function Perfil({ onBack }: { onBack: () => void }) {
-  const { group, me, members, email, updateProfile } = useStore()
+  const { group, me, members, email, updateProfile, updateMemberPermissions } = useStore()
+  const isAdmin = me?.role === 'admin'
   const [name, setName] = useState(me?.name || '')
   const [color, setColor] = useState(me?.color || PROFILE_COLORS[0])
   const [notifyOn, setNotifyOn] = useState(getNotifyEnabled)
@@ -55,7 +56,7 @@ export default function Perfil({ onBack }: { onBack: () => void }) {
   const testNotify = async () => {
     const ok = await askNotificationPermission()
     if (!ok) { say('Sin permiso de notificaciones.'); return }
-    await showInstantNotification('🌿 Familia OS', 'Así les van a llegar los avisos de panoramas y pelis', 'inicio')
+    await showInstantNotification('🌿 FamilyAPP', 'Así les van a llegar los avisos de panoramas, tareas y encuestas', 'inicio')
     say('Notificación de prueba enviada')
   }
 
@@ -123,10 +124,33 @@ export default function Perfil({ onBack }: { onBack: () => void }) {
         </div>
         <div className="col" style={{ gap: 8 }}>
           {members.map((m) => (
-            <div key={m.id} className="row nw" style={{ gap: 10 }}>
-              <Avatar member={m} size={32} />
-              <div className="grow" style={{ fontWeight: 700, fontSize: 14 }}>{m.name}</div>
-              {m.role === 'admin' && <span className="pill">Creador</span>}
+            <div key={m.id} className="col" style={{ gap: 6, background: 'var(--bg)', padding: '9px 10px', borderRadius: 14 }}>
+              <div className="row nw" style={{ gap: 10 }}>
+                <Avatar member={m} size={32} />
+                <div className="grow" style={{ fontWeight: 700, fontSize: 14 }}>{m.name}</div>
+                {m.role === 'admin' && <span className="pill">Admin</span>}
+                {m.can_edit_dishes && <span className="pill neutral">🍽️ Loza</span>}
+              </div>
+              {isAdmin && (
+                <div className="row" style={{ gap: 6 }}>
+                  <button
+                    type="button"
+                    className={'btn sm ' + (m.can_edit_dishes ? '' : 'ghost')}
+                    onClick={() => void updateMemberPermissions(m.id, { can_edit_dishes: !m.can_edit_dishes })}
+                  >
+                    {m.can_edit_dishes ? '✓ Edita Loza' : 'Solo ver Loza'}
+                  </button>
+                  {m.id !== me?.id && (
+                    <button
+                      type="button"
+                      className={'btn sm ' + (m.role === 'admin' ? 'soft' : 'ghost')}
+                      onClick={() => void updateMemberPermissions(m.id, { role: m.role === 'admin' ? 'member' : 'admin' })}
+                    >
+                      {m.role === 'admin' ? 'Quitar Admin' : 'Hacer Admin'}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           ))}
         </div>
